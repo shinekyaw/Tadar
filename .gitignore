@@ -1,0 +1,6 @@
+.build/
+dist/
+bridge/bin/
+.DS_Store
+*.swp
+netcheck.log
