@@ -87,6 +87,7 @@ type TunnelSession struct {
 	udpMu          sync.Mutex
 	serverInfo     *config.ServerInfo
 	upstreamDNS    string
+	latencyMs      int64
 }
 
 type udpSession struct {
@@ -219,6 +220,7 @@ func (s *TunnelSession) Start(accessKey string, domainsJSON string) error {
 	s.lwip = lwip
 	s.serverInfo = &resolved.Info
 	s.connectedAt = time.Now().Unix()
+	s.latencyMs = latencyMs
 	s.running = true
 	s.mu.Unlock()
 
@@ -262,6 +264,7 @@ func (s *TunnelSession) Stop() {
 	s.packetListener = nil
 	s.remoteResolver = nil
 	s.connectedAt = 0
+	s.latencyMs = 0
 	s.mu.Unlock()
 
 	globalOutputMu.Lock()
@@ -419,6 +422,7 @@ func (s *TunnelSession) StatsJSON() string {
 	}
 	activeDomains := countEnabled(s.rules)
 	connectedAt := s.connectedAt
+	latencyMs := s.latencyMs
 	fakeMappings := s.pool.Count()
 	stats := s.counter.Snapshot()
 	s.mu.RUnlock()
@@ -432,6 +436,7 @@ func (s *TunnelSession) StatsJSON() string {
 		"connectedAt":    connectedAt,
 		"isRoot":         false,
 		"connectivityOk": state == "connected",
+		"latencyMs":      latencyMs,
 	}
 	b, _ := json.Marshal(snap)
 	return string(b)
