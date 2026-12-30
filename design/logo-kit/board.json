@@ -1,0 +1,49 @@
+{
+ "brand": "Tadar",
+ "tagline": "Choose what crosses the bridge",
+ "final": true,
+ "greyscale": false,
+ "brand_color": "#2B7FFF",
+ "tile_color": "#1B2433",
+ "brief": "A private split-tunnel Outline client for macOS and Android: only the domains you choose go through the tunnel. Tadar means bridge in Burmese.",
+ "adjectives": [
+  "calm",
+  "precise",
+  "trustworthy",
+  "independent"
+ ],
+ "mockups": [
+  "app-icon",
+  "website",
+  "readme",
+  "terminal",
+  "favicon-tab",
+  "sticker"
+ ],
+ "nav": [
+  "Download",
+  "Domains",
+  "Docs"
+ ],
+ "concepts": [
+  {
+   "name": "Suspension",
+   "symbol": "svg/tadar-symbol-colour.svg",
+   "lockup": "svg/tadar-horizontal-colour.svg",
+   "stacked": "svg/tadar-stacked-colour.svg",
+   "symbol_on_tile": "svg/tadar-symbol-reversed.svg",
+   "lockup_on_tile": "svg/tadar-horizontal-reversed.svg",
+   "stacked_on_tile": "svg/tadar-stacked-reversed.svg",
+   "symbol_on_dark": "svg/tadar-symbol-reversed.svg",
+   "lockup_on_dark": "svg/tadar-horizontal-reversed.svg",
+   "stacked_on_dark": "svg/tadar-stacked-reversed.svg",
+   "idea": "Two towers, a hanging cable and a deck.",
+   "rationale": [
+    "The name, drawn: Tadar means bridge",
+    "The blue cable is the chosen route carried across",
+    "A simpler cut and a one-colour silhouette for icons"
+   ]
+  }
+ ],
+ "recommendation": "Suspension, in Electric Blue and Deep Navy."
+}

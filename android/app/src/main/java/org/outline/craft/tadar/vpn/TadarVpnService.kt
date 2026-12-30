@@ -427,6 +427,7 @@ class TadarVpnService : VpnService() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_vpn_status)
+            .setColor(0xFF2B7FFF.toInt())
             .setContentTitle("Tadar")
             .setContentText(text)
             .setOngoing(true)

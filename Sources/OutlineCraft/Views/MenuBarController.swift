@@ -58,13 +58,35 @@ final class MenuBarController: NSObject {
 
     private func updateIcon(connected: Bool) {
         guard let button = statusItem?.button else { return }
-        let symbolName = connected ? "circle.inset.filled" : "circle.circle"
-        let config = NSImage.SymbolConfiguration(pointSize: 15, weight: connected ? .semibold : .regular)
-        let img = NSImage(systemSymbolName: symbolName, accessibilityDescription: "Tadar")?.withSymbolConfiguration(config)
-        img?.isTemplate = !connected
+        let blue = NSColor(red: 43/255, green: 127/255, blue: 255/255, alpha: 1.0)
+        let img = Self.bridgeImage(color: connected ? blue : .black)
+        img.isTemplate = !connected
         button.image = img
-        button.contentTintColor = connected ? NSColor(red: 43/255, green: 127/255, blue: 255/255, alpha: 1.0) : nil
         button.toolTip = connected ? "Tadar: Connected" : "Tadar: Disconnected"
+    }
+
+    /// Tadar suspension-bridge mark, drawn on a 24-unit grid (design/logo-kit).
+    private static func bridgeImage(color: NSColor) -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+            let scale = NSAffineTransform()
+            scale.scale(by: 18.0 / 24.0)
+            scale.concat()
+            color.set()
+            NSRect(x: 6, y: 3, width: 2.5, height: 18).fill()
+            NSRect(x: 15.5, y: 3, width: 2.5, height: 18).fill()
+            NSRect(x: 2, y: 15, width: 20, height: 2.5).fill()
+            let cable = NSBezierPath()
+            cable.lineWidth = 2
+            cable.lineJoinStyle = .round
+            cable.move(to: NSPoint(x: 3, y: 16.2))
+            cable.curve(to: NSPoint(x: 7.25, y: 7.5), controlPoint: NSPoint(x: 5.8, y: 13.5))
+            cable.curve(to: NSPoint(x: 16.75, y: 7.5), controlPoint: NSPoint(x: 12, y: 16.5))
+            cable.curve(to: NSPoint(x: 21, y: 16.2), controlPoint: NSPoint(x: 18.2, y: 13.5))
+            cable.stroke()
+            return true
+        }
+        image.accessibilityDescription = "Tadar"
+        return image
     }
 
     private func rebuildMenu() {

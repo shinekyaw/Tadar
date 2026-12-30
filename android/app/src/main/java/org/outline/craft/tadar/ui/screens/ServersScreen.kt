@@ -1,58 +1,48 @@
 package org.outline.craft.tadar.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -65,7 +55,12 @@ import org.outline.craft.tadar.model.ConnectionState
 import org.outline.craft.tadar.model.DurationFormatter
 import org.outline.craft.tadar.model.ServerConfig
 import org.outline.craft.tadar.model.TunnelStatusSnapshot
-import org.outline.craft.tadar.ui.components.ConnectionIndicator
+import org.outline.craft.tadar.ui.components.BridgeIllustration
+import org.outline.craft.tadar.ui.components.BridgeState
+import org.outline.craft.tadar.ui.components.OutlineLogoMark
+import org.outline.craft.tadar.ui.components.PrimaryButton
+import org.outline.craft.tadar.ui.components.SecondaryButton
+import org.outline.craft.tadar.ui.components.TadarCard
 import org.outline.craft.tadar.ui.theme.LocalTadarColors
 import org.outline.craft.tadar.ui.theme.OutlinePalette
 
@@ -73,6 +68,7 @@ import org.outline.craft.tadar.ui.theme.OutlinePalette
 fun ServersScreen(
     servers: List<ServerConfig>,
     activeServerId: String?,
+    lastServerId: String?,
     status: TunnelStatusSnapshot,
     serverErrors: Map<String, String>,
     connectionProgress: Float,
@@ -88,565 +84,308 @@ fun ServersScreen(
     onShowError: (ServerConfig, String) -> Unit
 ) {
     val colors = LocalTadarColors.current
+    var pickedId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    if (servers.isEmpty()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(colors.background),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Spacer(Modifier.weight(1f))
+    val busy = status.state == ConnectionState.CONNECTED ||
+        status.state == ConnectionState.CONNECTING ||
+        status.state == ConnectionState.RECONNECTING ||
+        status.state == ConnectionState.DISCONNECTING
+    // While a tunnel is up the header belongs to it; otherwise to the server the user picked.
+    val current = servers.firstOrNull { busy && it.id == activeServerId }
+        ?: servers.firstOrNull { it.id == pickedId }
+        ?: servers.firstOrNull { it.id == lastServerId }
+        ?: servers.firstOrNull()
 
-            Column(
-                modifier = Modifier.padding(horizontal = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable(onClick = onAddKeyClick)
-                ) {
-                    ConnectionIndicator(state = ConnectionState.DISCONNECTED, size = 168.dp)
-                }
-
-                Spacer(Modifier.height(28.dp))
-
-                Text(
-                    text = "Add a server to get started",
-                    color = colors.textPrimary,
-                    fontSize = 20.sp,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "Paste an Outline access key (ss:// or ssconf://)",
-                    color = colors.textSecondary,
-                    fontSize = 13.sp,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(Modifier.height(24.dp))
-
-                Button(
-                    onClick = onAddKeyClick,
-                    colors = ButtonDefaults.buttonColors(containerColor = OutlinePalette.Primary),
-                    shape = RoundedCornerShape(6.dp),
-                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
-                ) {
-                    Text(
-                        text = "ADD ACCESS KEY",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-
-            Spacer(Modifier.weight(1f))
-
-            HorizontalDivider(color = colors.hairline)
-            Text(
-                text = "Need a server? Visit getoutline.org to learn how to get started.",
-                color = colors.textSecondary,
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
-            )
-        }
-        return
-    }
-
-    val connectedServer = if (status.state == ConnectionState.CONNECTED) {
-        servers.firstOrNull { it.id == activeServerId }
-    } else null
-
-    val otherServers = servers.filter { it.id != connectedServer?.id }
-
-    LazyColumn(
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .background(colors.background)
+            .verticalScroll(rememberScrollState())
     ) {
-        if (connectedServer != null) {
-            item(key = "connected-${connectedServer.id}") {
-                ConnectedPanelCard(
-                    server = connectedServer,
-                    status = status,
-                    onDisconnect = onDisconnectClick,
-                    onRename = { onRenameClick(connectedServer) },
-                    onInspect = { onInspectClick(connectedServer) },
-                    onRemove = { onRemoveClick(connectedServer) }
+        Header(
+            server = current,
+            state = when {
+                current == null -> ConnectionState.DISCONNECTED
+                busy && current.id == activeServerId -> status.state
+                serverErrors.containsKey(current.id) -> ConnectionState.ERROR
+                else -> ConnectionState.DISCONNECTED
+            },
+            status = status,
+            error = current?.let { serverErrors[it.id] },
+            progress = connectionProgress,
+            stage = connectionStage,
+            enabledDomainCount = enabledDomainCount,
+            onAdd = onAddKeyClick,
+            onConnect = { current?.let(onConnectClick) },
+            onDisconnect = onDisconnectClick,
+            onShowError = { err -> current?.let { onShowError(it, err) } }
+        )
+
+        if (current == null) {
+            NoServerHelp()
+            return@Column
+        }
+
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            for (server in servers) {
+                ServerCard(
+                    server = server,
+                    selected = servers.size > 1 && server.id == current.id,
+                    onSelect = if (servers.size > 1 && !busy) ({ pickedId = server.id }) else null,
+                    onConnect = if (server.id != current.id) ({ pickedId = server.id; onConnectClick(server) }) else null,
+                    onRename = { onRenameClick(server) },
+                    onInspect = { onInspectClick(server) },
+                    onRemove = { onRemoveClick(server) }
                 )
+            }
+            DomainsSummaryCard(enabledDomainCount, onManageDomainsClick)
+        }
+    }
+}
+
+@Composable
+private fun Header(
+    server: ServerConfig?,
+    state: ConnectionState,
+    status: TunnelStatusSnapshot,
+    error: String?,
+    progress: Float,
+    stage: String,
+    enabledDomainCount: Int,
+    onAdd: () -> Unit,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit,
+    onShowError: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(LocalTadarColors.current.header, RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+            .statusBarsPadding()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(start = 20.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlineLogoMark(size = 34.dp)
+            Spacer(Modifier.width(10.dp))
+            Text("Tadar", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = onAdd) {
+                Icon(Icons.Filled.Add, contentDescription = "Add access key", tint = Color.White)
             }
         }
 
-        items(otherServers, key = { it.id }) { server ->
-            val cardState = when {
-                activeServerId == server.id -> status.state
-                serverErrors.containsKey(server.id) -> ConnectionState.ERROR
-                else -> ConnectionState.DISCONNECTED
+        BridgeIllustration(
+            when {
+                server == null -> BridgeState.EMPTY
+                state == ConnectionState.CONNECTED -> BridgeState.LINKED
+                else -> BridgeState.OPEN
             }
-            val isActive = activeServerId == server.id
-            ServerCard(
-                server = server,
-                state = cardState,
-                isActive = isActive,
-                progress = connectionProgress,
-                stage = connectionStage,
-                errorMessage = serverErrors[server.id],
-                onActionClick = {
-                    if (isActive && (status.state == ConnectionState.CONNECTED ||
-                            status.state == ConnectionState.CONNECTING ||
-                            status.state == ConnectionState.RECONNECTING)
-                    ) {
-                        onDisconnectClick()
-                    } else {
-                        onConnectClick(server)
-                    }
-                },
-                onRename = { onRenameClick(server) },
-                onInspect = { onInspectClick(server) },
-                onRemove = { onRemoveClick(server) },
-                onErrorClick = { err -> onShowError(server, err) }
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, top = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("This phone", color = OutlinePalette.OnHeaderMuted, fontSize = 13.sp)
+            Text(
+                text = server?.name ?: "No server yet",
+                color = OutlinePalette.OnHeaderMuted,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f).padding(start = 16.dp)
             )
         }
 
-        item(key = "domains-summary") {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onManageDomainsClick),
-                shape = RoundedCornerShape(8.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
-                border = BorderStroke(1.dp, colors.hairline)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Public,
-                        contentDescription = null,
-                        tint = OutlinePalette.Primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        val title = when (enabledDomainCount) {
-                            0 -> "No VPN domains configured"
-                            1 -> "1 domain routed through VPN"
-                            else -> "$enabledDomainCount domains routed through VPN"
-                        }
-                        Text(
-                            text = title,
-                            color = colors.textPrimary,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = "Fake-IP Split Tunnel • Other traffic connects directly",
-                            color = colors.textSecondary,
-                            fontSize = 11.5.sp
-                        )
-                    }
-                    Text(
-                        text = "MANAGE",
-                        color = OutlinePalette.Primary,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+        Column(
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            val domainWord = if (enabledDomainCount == 1) "domain goes" else "domains go"
+            Text(
+                text = if (server == null) "Add a server to get started" else state.displayLabel,
+                color = Color.White,
+                fontSize = 28.sp,
+                lineHeight = 34.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = when {
+                    server == null -> "Paste an Outline access key (ss:// or ssconf://)"
+                    state == ConnectionState.CONNECTED -> "$enabledDomainCount $domainWord through ${server.name}"
+                    state == ConnectionState.ERROR -> error.orEmpty()
+                    state == ConnectionState.DISCONNECTED -> "${server.name} is ready to connect"
+                    else -> stage.ifBlank { state.displayLabel }
+                },
+                color = OutlinePalette.OnHeader,
+                fontSize = 15.sp,
+                lineHeight = 21.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (state == ConnectionState.ERROR && error != null) {
+                    Modifier.clickable(onClickLabel = "Show error") { onShowError(error) }
+                } else {
+                    Modifier
                 }
+            )
+            if (state == ConnectionState.CONNECTED) SessionStats(status)
+            if (state == ConnectionState.CONNECTING || state == ConnectionState.RECONNECTING ||
+                state == ConnectionState.DISCONNECTING
+            ) {
+                LinearProgressIndicator(
+                    progress = { progress.coerceIn(0.08f, 1f) },
+                    color = OutlinePalette.Cable,
+                    trackColor = Color.White.copy(alpha = 0.14f),
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+            val wide = Modifier.fillMaxWidth()
+            val onHeaderBorder = Color(0xFF8FA0BD)
+            when {
+                server == null -> PrimaryButton("Add access key", onAdd, wide)
+                state == ConnectionState.CONNECTED || state == ConnectionState.RECONNECTING ->
+                    SecondaryButton("Disconnect", onDisconnect, wide, contentColor = Color.White, borderColor = onHeaderBorder)
+                state == ConnectionState.CONNECTING ->
+                    SecondaryButton("Cancel", onDisconnect, wide, contentColor = Color.White, borderColor = onHeaderBorder)
+                state == ConnectionState.DISCONNECTING ->
+                    SecondaryButton("Disconnecting", {}, wide, enabled = false, contentColor = OutlinePalette.OnHeaderMuted, borderColor = onHeaderBorder)
+                else -> PrimaryButton("Connect", onConnect, wide)
             }
         }
     }
 }
 
 @Composable
-private fun ConnectedPanelCard(
-    server: ServerConfig,
-    status: TunnelStatusSnapshot,
-    onDisconnect: () -> Unit,
-    onRename: () -> Unit,
-    onInspect: () -> Unit,
-    onRemove: () -> Unit
-) {
-    val colors = LocalTadarColors.current
-    val connectedAtSec = status.connectedAtEpochSec ?: (System.currentTimeMillis() / 1000L)
-    var nowSec by remember { mutableLongStateOf(System.currentTimeMillis() / 1000L) }
-
-    LaunchedEffect(connectedAtSec) {
+private fun SessionStats(status: TunnelStatusSnapshot) {
+    val since = status.connectedAtEpochSec ?: remember { System.currentTimeMillis() / 1000L }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis() / 1000L) }
+    LaunchedEffect(since) {
         while (true) {
-            nowSec = System.currentTimeMillis() / 1000L
+            now = System.currentTimeMillis() / 1000L
             delay(1000L)
         }
     }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
-        border = BorderStroke(1.5.dp, OutlinePalette.Primary.copy(alpha = 0.55f))
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = server.name,
-                        color = colors.textPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = server.addressDisplay,
-                        color = colors.textSecondary,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                ServerOverflowMenu(onRename, onInspect, onRemove)
-            }
-
-            Spacer(Modifier.height(14.dp))
-            ConnectionIndicator(state = ConnectionState.CONNECTED, size = 126.dp)
-            Spacer(Modifier.height(12.dp))
-
-            Text(
-                text = "Connected",
-                color = colors.textPrimary,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = DurationFormatter.formatSeconds((nowSec - connectedAtSec).coerceAtLeast(0L)),
-                color = colors.textSecondary,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                fontFamily = FontFamily.Monospace
-            )
-
-            Spacer(Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                StatTile(
-                    label = "Download",
-                    icon = Icons.Filled.ArrowDownward,
-                    value = ByteFormatter.format(status.stats.bytesDown),
-                    modifier = Modifier.weight(1f)
-                )
-                StatTile(
-                    label = "Upload",
-                    icon = Icons.Filled.ArrowUpward,
-                    value = ByteFormatter.format(status.stats.bytesUp),
-                    modifier = Modifier.weight(1f)
-                )
-                StatTile(
-                    label = "Latency",
-                    icon = Icons.Filled.Speed,
-                    value = status.latencyMs?.let { "$it ms" } ?: "–",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            OutlinedButton(
-                onClick = onDisconnect,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, colors.textSecondary.copy(alpha = 0.6f))
-            ) {
-                Text(
-                    text = "Disconnect",
-                    color = colors.textPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(vertical = 4.dp)
-                )
-            }
-        }
-    }
+    val parts = listOfNotNull(
+        DurationFormatter.formatSeconds((now - since).coerceAtLeast(0L)),
+        "↓ ${ByteFormatter.format(status.stats.bytesDown)}",
+        "↑ ${ByteFormatter.format(status.stats.bytesUp)}",
+        status.latencyMs?.let { "$it ms" }
+    )
+    Text(
+        text = parts.joinToString("  ·  "),
+        color = OutlinePalette.OnHeaderMuted,
+        fontSize = 13.sp,
+        fontFamily = FontFamily.Monospace
+    )
 }
 
 @Composable
-private fun StatTile(
-    label: String,
-    icon: ImageVector,
-    value: String,
-    modifier: Modifier = Modifier
-) {
+private fun NoServerHelp() {
     val colors = LocalTadarColors.current
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(colors.textSecondary.copy(alpha = 0.10f))
-            .padding(vertical = 10.dp, horizontal = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = colors.textSecondary,
-                modifier = Modifier.size(13.dp)
+    val text = buildAnnotatedString {
+        append("Visit ")
+        withLink(
+            LinkAnnotation.Url(
+                "https://getoutline.org",
+                TextLinkStyles(SpanStyle(color = colors.accent, fontWeight = FontWeight.Medium))
             )
-            Spacer(Modifier.width(3.dp))
-            Text(label, color = colors.textSecondary, fontSize = 11.sp)
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = value,
-            color = colors.textPrimary,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = FontFamily.Monospace,
-            maxLines = 1
-        )
+        ) { append("getoutline.org") }
+        append(" to learn how to get started.")
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("Need a server?", color = colors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Text(text, color = colors.textSecondary, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
     }
 }
 
 @Composable
 private fun ServerCard(
     server: ServerConfig,
-    state: ConnectionState,
-    isActive: Boolean,
-    progress: Float,
-    stage: String,
-    errorMessage: String?,
-    onActionClick: () -> Unit,
-    onRename: () -> Unit,
-    onInspect: () -> Unit,
-    onRemove: () -> Unit,
-    onErrorClick: (String) -> Unit
-) {
-    val colors = LocalTadarColors.current
-    val buttonLabel = if (isActive) {
-        when (state) {
-            ConnectionState.CONNECTED -> "DISCONNECT"
-            ConnectionState.CONNECTING -> "CANCEL"
-            ConnectionState.DISCONNECTING -> "DISCONNECTING"
-            ConnectionState.RECONNECTING -> "DISCONNECT"
-            else -> "CONNECT"
-        }
-    } else {
-        "CONNECT"
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
-        border = BorderStroke(
-            width = if (state == ConnectionState.CONNECTED) 1.5.dp else 1.dp,
-            color = if (state == ConnectionState.CONNECTED) OutlinePalette.Primary.copy(alpha = 0.45f) else colors.hairline
-        )
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ConnectionIndicator(state = state, size = 54.dp)
-                Spacer(Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = server.name,
-                        color = if (state == ConnectionState.CONNECTED) OutlinePalette.Primary else colors.textPrimary,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = server.addressDisplay,
-                        color = colors.textSecondary,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        PillTag(server.method)
-                        if (server.hasPrefix) PillTag("Prefix", Icons.Outlined.Shield)
-                        if (server.isDynamic) PillTag("Dynamic", Icons.Filled.Sync)
-                    }
-                }
-                ServerOverflowMenu(onRename, onInspect, onRemove)
-            }
-
-            if (isActive && (state == ConnectionState.CONNECTING ||
-                    state == ConnectionState.RECONNECTING ||
-                    state == ConnectionState.DISCONNECTING)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(bottom = 10.dp)
-                ) {
-                    LinearProgressIndicator(
-                        progress = { progress.coerceIn(0.08f, 1f) },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = OutlinePalette.Primary,
-                        trackColor = colors.hairline
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = stage.ifBlank { state.displayLabel },
-                        color = colors.textPrimary,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.cardFooter)
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (!errorMessage.isNullOrBlank()) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { onErrorClick(errorMessage) },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Warning,
-                            contentDescription = null,
-                            tint = colors.error,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = errorMessage,
-                            color = colors.error,
-                            fontSize = 11.5.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                } else {
-                    Text(
-                        text = state.displayLabel,
-                        color = colors.textSecondary,
-                        fontSize = 12.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                TextButton(
-                    onClick = onActionClick,
-                    enabled = !(isActive && state == ConnectionState.DISCONNECTING)
-                ) {
-                    Text(
-                        text = buttonLabel,
-                        color = if (isActive && state != ConnectionState.ERROR) colors.textPrimary else OutlinePalette.Primary,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PillTag(label: String, icon: ImageVector? = null) {
-    val colors = LocalTadarColors.current
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(colors.textSecondary.copy(alpha = 0.12f))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = colors.textSecondary,
-                modifier = Modifier.size(11.dp)
-            )
-            Spacer(Modifier.width(3.dp))
-        }
-        Text(
-            text = label,
-            color = colors.textSecondary,
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.Medium
-        )
-    }
-}
-
-@Composable
-private fun ServerOverflowMenu(
+    selected: Boolean,
+    onSelect: (() -> Unit)?,
+    onConnect: (() -> Unit)?,
     onRename: () -> Unit,
     onInspect: () -> Unit,
     onRemove: () -> Unit
 ) {
     val colors = LocalTadarColors.current
-    var expanded by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    val tags = listOfNotNull(
+        server.method,
+        "Prefix".takeIf { server.hasPrefix },
+        "Dynamic".takeIf { server.isDynamic }
+    ).joinToString(" · ")
 
-    Box {
-        IconButton(onClick = { expanded = true }) {
-            Icon(
-                imageVector = Icons.Filled.MoreVert,
-                contentDescription = "Server options",
-                tint = colors.textSecondary
-            )
-        }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            containerColor = colors.cardBackground
+    TadarCard(onClick = onSelect, borderColor = if (selected) colors.accent else null) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            DropdownMenuItem(
-                text = { Text("Rename", color = colors.textPrimary) },
-                onClick = {
-                    expanded = false
-                    onRename()
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(server.name, color = colors.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(server.addressDisplay, color = colors.textSecondary, fontSize = 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tags, color = colors.textSecondary, fontSize = 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "${server.name} server options", tint = colors.textSecondary)
                 }
-            )
-            DropdownMenuItem(
-                text = { Text("Server info", color = colors.textPrimary) },
-                onClick = {
-                    expanded = false
-                    onInspect()
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    fun pick(action: () -> Unit) {
+                        menuOpen = false
+                        action()
+                    }
+                    if (onConnect != null) {
+                        DropdownMenuItem(text = { Text("Connect") }, onClick = { pick(onConnect) })
+                    }
+                    DropdownMenuItem(text = { Text("Rename") }, onClick = { pick(onRename) })
+                    DropdownMenuItem(text = { Text("Server info") }, onClick = { pick(onInspect) })
+                    HorizontalDivider(color = colors.hairline)
+                    DropdownMenuItem(text = { Text("Forget server", color = colors.error) }, onClick = { pick(onRemove) })
                 }
-            )
-            HorizontalDivider(color = colors.hairline)
-            DropdownMenuItem(
-                text = { Text("Forget server", color = colors.error) },
-                onClick = {
-                    expanded = false
-                    onRemove()
-                }
-            )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DomainsSummaryCard(enabledDomainCount: Int, onClick: () -> Unit) {
+    val colors = LocalTadarColors.current
+    TadarCard(onClick = onClick) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = when (enabledDomainCount) {
+                        0 -> "No VPN domains configured"
+                        1 -> "1 domain routed through VPN"
+                        else -> "$enabledDomainCount domains routed through VPN"
+                    },
+                    color = colors.textPrimary,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text("Fake-IP split tunnel. Other traffic connects directly.", color = colors.textSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.textSecondary)
         }
     }
 }
