@@ -4,3 +4,9 @@ bridge/bin/
 .DS_Store
 *.swp
 netcheck.log
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/libs/*.aar
+android/app/libs/*.jar
