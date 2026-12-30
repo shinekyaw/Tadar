@@ -80,7 +80,7 @@ echo "==> 3/3 Building debug APK..."
 
 APK_PATH="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
 VERSION_NAME="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' "$ANDROID_DIR/app/build.gradle.kts" | head -n 1)"
-VERSION_NAME="${VERSION_NAME:-1.1.0}"
+VERSION_NAME="${VERSION_NAME:-1.2.0}"
 OUT_APK="$ROOT_DIR/dist/Tadar-${VERSION_NAME}-android-debug.apk"
 mkdir -p "$ROOT_DIR/dist"
 cp "$APK_PATH" "$OUT_APK"
