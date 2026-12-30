@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Tadar suspension bridge (design/logo-kit), kept inside the 66dp safe zone -->
+    <group android:scaleX="0.25" android:scaleY="0.25" android:translateX="22" android:translateY="23">
+        <path android:fillColor="#FFFFFF" android:pathData="M64,32H90V216H64Z M166,32H192V216H166Z" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="18" android:strokeLineJoin="round" android:pathData="M28,173Q63,143 77,74Q128,178 179,74Q193,143 228,173" />
+        <path android:fillColor="#FFFFFF" android:pathData="M16,160H240V186H16Z" />
+    </group>
+</vector>

@@ -1,6 +1,5 @@
 package org.outline.craft.tadar.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,6 +10,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentPaste
@@ -18,9 +19,7 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,13 +39,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.outline.craft.tadar.model.AppErrorAlert
-import org.outline.craft.tadar.model.DomainRule
 import org.outline.craft.tadar.model.ServerConfig
 import org.outline.craft.tadar.ui.theme.LocalTadarColors
 import org.outline.craft.tadar.ui.theme.OutlinePalette
 
 @Composable
-fun AddServerDialog(
+fun AddServerSheet(
     initialKey: String,
     onDismiss: () -> Unit,
     onAdd: suspend (rawKey: String, customName: String) -> String?
@@ -60,39 +58,24 @@ fun AddServerDialog(
     var errorText by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = { if (!isSaving) onDismiss() },
-        containerColor = colors.cardBackground,
-        title = {
-            Text(
-                text = "Add access key",
-                color = colors.textPrimary,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 18.sp
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Paste an ss://, ssconf://, or Outline SDK access key. Credentials are stored encrypted in the Android Keystore.",
-                    color = colors.textSecondary,
-                    fontSize = 12.5.sp,
-                    lineHeight = 17.sp
-                )
-
-                OutlinedTextField(
-                    value = keyText,
-                    onValueChange = {
-                        keyText = it
-                        errorText = null
-                    },
-                    label = { Text("Access key") },
-                    placeholder = { Text("ss://... or ssconf://...") },
-                    modifier = Modifier.fillMaxWidth(),
-                    maxLines = 4
-                )
-
-                OutlinedButton(
+    TadarSheet(
+        title = "Add access key",
+        onDismiss = onDismiss,
+        subtitle = "Paste an ss://, ssconf://, or Outline SDK access key. Credentials are stored encrypted in the Android Keystore."
+    ) {
+        TadarField(
+            label = "Access key",
+            value = keyText,
+            onValueChange = {
+                keyText = it
+                errorText = null
+            },
+            placeholder = "ss:// or ssconf://",
+            support = errorText,
+            isError = errorText != null,
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
+            trailing = {
+                TextButton(
                     onClick = {
                         val pasted = clipboard.getText()?.text.orEmpty()
                         if (pasted.isNotBlank()) {
@@ -100,71 +83,39 @@ fun AddServerDialog(
                             errorText = null
                         }
                     },
-                    border = BorderStroke(1.dp, OutlinePalette.Primary),
-                    shape = RoundedCornerShape(6.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.textButtonColors(containerColor = colors.accentSoft)
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.ContentPaste,
-                        contentDescription = null,
-                        tint = OutlinePalette.Primary,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Icon(Icons.Filled.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("PASTE", color = OutlinePalette.Primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
-
-                OutlinedTextField(
-                    value = nameText,
-                    onValueChange = { nameText = it },
-                    label = { Text("Display name (optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (errorText != null) {
-                    Text(
-                        text = errorText!!,
-                        color = colors.error,
-                        fontSize = 12.sp
-                    )
+                    Text("Paste", fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                enabled = !isSaving && keyText.isNotBlank(),
+        )
+        TadarField(
+            label = "Display name (optional)",
+            value = nameText,
+            onValueChange = { nameText = it },
+            placeholder = "My server"
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SecondaryButton("Cancel", onDismiss, Modifier.weight(1f), enabled = !isSaving)
+            PrimaryButton(
+                text = if (isSaving) "Adding" else "Add server",
                 onClick = {
                     isSaving = true
                     errorText = null
                     scope.launch {
                         val err = onAdd(keyText, nameText)
                         isSaving = false
-                        if (err != null) {
-                            errorText = err
-                        } else {
-                            onDismiss()
-                        }
+                        if (err != null) errorText = err else onDismiss()
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = OutlinePalette.Primary)
-            ) {
-                if (isSaving) {
-                    CircularProgressIndicator(
-                        color = Color.White,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(16.dp)
-                    )
-                } else {
-                    Text("ADD SERVER", fontWeight = FontWeight.SemiBold)
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(enabled = !isSaving, onClick = onDismiss) {
-                Text("CANCEL", color = colors.textSecondary)
-            }
+                modifier = Modifier.weight(1f),
+                enabled = !isSaving && keyText.isNotBlank()
+            )
         }
-    )
+    }
 }
 
 @Composable
@@ -196,14 +147,14 @@ fun RenameServerDialog(
                     onConfirm(name)
                     onDismiss()
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = OutlinePalette.Primary)
+                colors = ButtonDefaults.buttonColors(containerColor = OutlinePalette.Primary, contentColor = Color.White)
             ) {
-                Text("SAVE")
+                Text("Save")
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("CANCEL", color = colors.textSecondary)
+                Text("Cancel", color = colors.textSecondary)
             }
         }
     )
@@ -236,7 +187,7 @@ fun ServerInfoDialog(
                         fontFamily = FontFamily.Monospace,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(colors.inputBackground, RoundedCornerShape(6.dp))
+                            .background(colors.background, RoundedCornerShape(10.dp))
                             .padding(10.dp)
                     )
                 }
@@ -244,7 +195,7 @@ fun ServerInfoDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("CLOSE", color = OutlinePalette.Primary, fontWeight = FontWeight.SemiBold)
+                Text("Close", color = colors.accent, fontWeight = FontWeight.SemiBold)
             }
         }
     )
@@ -260,68 +211,6 @@ private fun InfoRow(label: String, value: String) {
         Text(label, color = colors.textSecondary, fontSize = 12.5.sp)
         Text(value, color = colors.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
     }
-}
-
-@Composable
-fun EditDomainDialog(
-    rule: DomainRule,
-    onDismiss: () -> Unit,
-    onSave: (pattern: String, note: String) -> String?
-) {
-    val colors = LocalTadarColors.current
-    var pattern by remember(rule.id) { mutableStateOf(rule.pattern) }
-    var note by remember(rule.id) { mutableStateOf(rule.note.orEmpty()) }
-    var errorText by remember { mutableStateOf<String?>(null) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.cardBackground,
-        title = { Text("Edit domain rule", color = colors.textPrimary, fontWeight = FontWeight.SemiBold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = pattern,
-                    onValueChange = {
-                        pattern = it
-                        errorText = null
-                    },
-                    label = { Text("Domain or wildcard") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text("Optional label") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (errorText != null) {
-                    Text(errorText!!, color = colors.error, fontSize = 12.sp)
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val err = onSave(pattern, note)
-                    if (err != null) {
-                        errorText = err
-                    } else {
-                        onDismiss()
-                    }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = OutlinePalette.Primary)
-            ) {
-                Text("SAVE")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("CANCEL", color = colors.textSecondary)
-            }
-        }
-    )
 }
 
 @Composable
@@ -355,7 +244,7 @@ fun ErrorAlertDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("OK", color = OutlinePalette.Primary, fontWeight = FontWeight.SemiBold)
+                Text("OK", color = colors.accent, fontWeight = FontWeight.SemiBold)
             }
         }
     )

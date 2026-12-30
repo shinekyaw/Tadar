@@ -48,6 +48,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val appearance: StateFlow<AppearancePreference> = _appearance.asStateFlow()
 
     private val _lastServerId = MutableStateFlow<String?>(null)
+    val lastServerId: StateFlow<String?> = _lastServerId.asStateFlow()
 
     private val _showAddServerDialog = MutableStateFlow(false)
     val showAddServerDialog: StateFlow<Boolean> = _showAddServerDialog.asStateFlow()
@@ -60,9 +61,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _serverToInspect = MutableStateFlow<ServerConfig?>(null)
     val serverToInspect: StateFlow<ServerConfig?> = _serverToInspect.asStateFlow()
-
-    private val _domainToEdit = MutableStateFlow<DomainRule?>(null)
-    val domainToEdit: StateFlow<DomainRule?> = _domainToEdit.asStateFlow()
 
     private val _errorAlert = MutableStateFlow<AppErrorAlert?>(null)
     val errorAlert: StateFlow<AppErrorAlert?> = _errorAlert.asStateFlow()
@@ -119,10 +117,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setServerToInspect(server: ServerConfig?) {
         _serverToInspect.value = server
-    }
-
-    fun setDomainToEdit(rule: DomainRule?) {
-        _domainToEdit.value = rule
     }
 
     fun dismissError() {

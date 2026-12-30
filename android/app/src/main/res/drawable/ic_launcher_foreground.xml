@@ -4,17 +4,10 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Outer subtle ring -->
-    <path
-        android:strokeColor="#47FFFFFF"
-        android:strokeWidth="5"
-        android:pathData="M54,24 A30,30 0 1,0 53.99,24 Z" />
-    <!-- Electric blue left semicircle -->
-    <path
-        android:fillColor="#2B7FFF"
-        android:pathData="M54,32 A22,22 0 1,0 54,76 Z" />
-    <!-- Crisp white center dot -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,46 A8,8 0 1,0 53.99,46 Z" />
+    <!-- Tadar suspension bridge (design/logo-kit), kept inside the 66dp safe zone -->
+    <group android:scaleX="0.25" android:scaleY="0.25" android:translateX="22" android:translateY="23">
+        <path android:fillColor="#FFFFFF" android:pathData="M64,32H90V216H64Z M166,32H192V216H166Z" />
+        <path android:strokeColor="#2B7FFF" android:strokeWidth="18" android:strokeLineJoin="round" android:pathData="M28,173Q63,143 77,74Q128,178 179,74Q193,143 228,173" />
+        <path android:fillColor="#FFFFFF" android:pathData="M16,160H240V186H16Z" />
+    </group>
 </vector>

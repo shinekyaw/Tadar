@@ -11,109 +11,84 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import org.outline.craft.tadar.model.AppearancePreference
 
-/**
- * Tadar visual design tokens mirroring macOS `OutlineTheme.swift`
- * (Electric Blue + Deep Navy-Slate palette).
- */
+/** Tadar design tokens (from the "Tadar app redesign" canvas). */
 object OutlinePalette {
-    val Primary = Color(0xFF2B7FFF)
-    val PrimaryDark = Color(0xFF1558C0)
-    val PrimaryMedium = Color(0xFF80B5FF)
-    val PrimaryLight = Color(0xFFDCEBFF)
-
+    val Primary = Color(0xFF1A62DB)
+    val Cable = Color(0xFF3D8BFF)
     val HeaderBackground = Color(0xFF1B2433)
-
-    val ErrorLight = Color(0xFFF44336)
-    val ErrorDark = Color(0xFFF6554A)
-    val Warning = Color(0xFFFFDB00)
+    val OnHeader = Color(0xFFC5CFE0)
+    val OnHeaderMuted = Color(0xFFB8C4D8)
     val OrangeWarning = Color(0xFFFF9800)
-
-    val DarkBg = Color(0xFF141B26)
-    val DarkCard = Color(0xFF232D3F)
-    val DarkFooter = Color(0xFF1B2433)
-    val DarkBorder = Color(0xFF2E3B52)
-    val DarkLabel = Color(0xFFB3B3B3)
-
-    val LightBg = Color(0xFFFFFFFF)
-    val LightCard = Color(0xFFFFFFFF)
-    val LightFooter = Color(0xFFF2F2F2)
-    val LightBorder = Color(0xFFD9D9D9)
-    val LightLabel = Color(0xFF737373)
 }
 
 @Immutable
 data class TadarColors(
     val isDark: Boolean,
     val background: Color,
+    val header: Color,
     val cardBackground: Color,
-    val cardFooter: Color,
     val textPrimary: Color,
     val textSecondary: Color,
     val hairline: Color,
     val error: Color,
-    val inputBackground: Color,
     val inputBorder: Color,
-    val badgeText: Color,
-    val badgeBg: Color
+    /** Blue used for text and icons; filled buttons use [OutlinePalette.Primary]. */
+    val accent: Color,
+    val accentSoft: Color,
+    val disabled: Color
 )
 
 private val DarkTadarColors = TadarColors(
     isDark = true,
-    background = OutlinePalette.DarkBg,
-    cardBackground = OutlinePalette.DarkCard,
-    cardFooter = OutlinePalette.DarkFooter,
-    textPrimary = Color.White,
-    textSecondary = OutlinePalette.DarkLabel,
-    hairline = OutlinePalette.DarkBorder,
-    error = OutlinePalette.ErrorDark,
-    inputBackground = OutlinePalette.DarkBg,
-    inputBorder = OutlinePalette.DarkBorder,
-    badgeText = OutlinePalette.PrimaryMedium,
-    badgeBg = OutlinePalette.Primary.copy(alpha = 0.28f)
+    background = Color(0xFF0E1521),
+    header = Color(0xFF26344C),
+    cardBackground = Color(0xFF1F2A3D),
+    textPrimary = Color(0xFFEEF2F8),
+    textSecondary = Color(0xFFA9B4C6),
+    hairline = Color(0xFF2E3B52),
+    error = Color(0xFFFF8A80),
+    inputBorder = Color(0xFF52617E),
+    accent = Color(0xFF8DB9FF),
+    accentSoft = Color(0xFF26395C),
+    disabled = Color(0xFF2E3B52)
 )
 
 private val LightTadarColors = TadarColors(
     isDark = false,
-    background = OutlinePalette.LightBg,
-    cardBackground = OutlinePalette.LightCard,
-    cardFooter = OutlinePalette.LightFooter,
-    textPrimary = Color.Black,
-    textSecondary = OutlinePalette.LightLabel,
-    hairline = OutlinePalette.LightBorder,
-    error = OutlinePalette.ErrorLight,
-    inputBackground = Color.White,
-    inputBorder = OutlinePalette.LightLabel.copy(alpha = 0.6f),
-    badgeText = OutlinePalette.PrimaryDark,
-    badgeBg = OutlinePalette.Primary.copy(alpha = 0.16f)
+    background = Color(0xFFF3F5F9),
+    header = OutlinePalette.HeaderBackground,
+    cardBackground = Color.White,
+    textPrimary = Color(0xFF141C2B),
+    textSecondary = Color(0xFF56617A),
+    hairline = Color(0xFFDDE3EC),
+    error = Color(0xFFB92B2B),
+    inputBorder = Color(0xFFB9C3D3),
+    accent = OutlinePalette.Primary,
+    accentSoft = Color(0xFFE6EFFD),
+    disabled = Color(0xFFE3E7EE)
 )
 
 val LocalTadarColors = staticCompositionLocalOf { LightTadarColors }
 
-private val MaterialDarkColors = darkColorScheme(
-    primary = OutlinePalette.Primary,
-    onPrimary = Color.White,
-    background = OutlinePalette.DarkBg,
-    onBackground = Color.White,
-    surface = OutlinePalette.DarkCard,
-    onSurface = Color.White,
-    surfaceVariant = OutlinePalette.DarkFooter,
-    onSurfaceVariant = OutlinePalette.DarkLabel,
-    error = OutlinePalette.ErrorDark,
-    outline = OutlinePalette.DarkBorder
-)
-
-private val MaterialLightColors = lightColorScheme(
-    primary = OutlinePalette.Primary,
-    onPrimary = Color.White,
-    background = OutlinePalette.LightBg,
-    onBackground = Color.Black,
-    surface = OutlinePalette.LightCard,
-    onSurface = Color.Black,
-    surfaceVariant = OutlinePalette.LightFooter,
-    onSurfaceVariant = OutlinePalette.LightLabel,
-    error = OutlinePalette.ErrorLight,
-    outline = OutlinePalette.LightBorder
-)
+private fun materialColors(c: TadarColors) =
+    (if (c.isDark) darkColorScheme() else lightColorScheme()).copy(
+        primary = c.accent,
+        onPrimary = if (c.isDark) c.background else Color.White,
+        secondaryContainer = c.accentSoft,
+        onSecondaryContainer = c.accent,
+        background = c.background,
+        onBackground = c.textPrimary,
+        surface = c.cardBackground,
+        onSurface = c.textPrimary,
+        surfaceVariant = c.cardBackground,
+        onSurfaceVariant = c.textSecondary,
+        surfaceContainer = c.cardBackground,
+        surfaceContainerLow = c.cardBackground,
+        surfaceContainerHigh = c.cardBackground,
+        error = c.error,
+        outline = c.inputBorder,
+        outlineVariant = c.hairline
+    )
 
 @Composable
 fun TadarTheme(
@@ -126,11 +101,10 @@ fun TadarTheme(
         AppearancePreference.DARK -> true
     }
     val tadarColors = if (isDark) DarkTadarColors else LightTadarColors
-    val materialColors = if (isDark) MaterialDarkColors else MaterialLightColors
 
     CompositionLocalProvider(LocalTadarColors provides tadarColors) {
         MaterialTheme(
-            colorScheme = materialColors,
+            colorScheme = materialColors(tadarColors),
             content = content
         )
     }

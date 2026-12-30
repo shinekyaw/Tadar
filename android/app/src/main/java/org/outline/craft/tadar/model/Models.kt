@@ -30,7 +30,7 @@ enum class AppearancePreference(val rawValue: String, val title: String) {
 enum class AppRoute(val title: String) {
     SERVERS("Tadar"),
     DOMAINS("Domains"),
-    APPEARANCE("Appearance"),
+    SETTINGS("Settings"),
     DIAGNOSTICS("Diagnostics"),
     ABOUT("About")
 }
