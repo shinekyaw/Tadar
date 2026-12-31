@@ -1,169 +1,383 @@
 import SwiftUI
 
-/// Replicates Outline's main Servers view: zero-state onboarding or stacked server cards.
+@MainActor
+private final class ServersViewState: ObservableObject {
+    @Published var pickedID: UUID?
+}
+
+/// Main Servers view matching the Tadar Android redesign:
+/// rounded-bottom navy hero header with the bridge illustration, server cards, and domains summary.
 struct ServersView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.colorScheme) private var colorScheme
+    @StateObject private var ui = ServersViewState()
+
+    private var isBusy: Bool {
+        switch store.connectionState {
+        case .connected, .connecting, .reconnecting, .disconnecting:
+            return true
+        case .disconnected, .error:
+            return false
+        }
+    }
+
+    /// While a tunnel is active the hero header belongs to it; otherwise to the picked server.
+    private var currentServer: ServerConfig? {
+        if isBusy, let active = store.activeServer {
+            return active
+        }
+        if let pickedID = ui.pickedID, let found = store.servers.first(where: { $0.id == pickedID }) {
+            return found
+        }
+        if let last = store.lastServerID, let found = store.servers.first(where: { $0.id == last }) {
+            return found
+        }
+        return store.servers.first
+    }
+
+    private var heroState: ConnectionState {
+        guard let server = currentServer else { return .disconnected }
+        if isBusy && server.id == store.activeServerID {
+            return store.connectionState
+        }
+        if store.serverErrors[server.id] != nil {
+            return .error
+        }
+        return .disconnected
+    }
 
     var body: some View {
-        Group {
-            if store.servers.isEmpty {
-                zeroStateView
-            } else {
-                serverListView
+        ScrollView {
+            VStack(spacing: 0) {
+                heroHeader
+
+                if let current = currentServer {
+                    VStack(spacing: 12) {
+                        ForEach(store.servers) { server in
+                            ServerCardView(
+                                server: server,
+                                isSelected: store.servers.count > 1 && server.id == current.id,
+                                onSelect: (store.servers.count > 1 && !isBusy) ? { ui.pickedID = server.id } : nil,
+                                onConnect: server.id != current.id ? {
+                                    ui.pickedID = server.id
+                                    Task { await store.connect(to: server) }
+                                } : nil
+                            )
+                        }
+
+                        DomainsSummaryCard(
+                            enabledDomainCount: store.enabledDomainCount,
+                            modeLabel: store.engineMode.shortLabel
+                        ) {
+                            store.navigate(to: .domains)
+                        }
+                    }
+                    .padding(.horizontal, OutlineTheme.gutter)
+                    .padding(.vertical, 20)
+                } else {
+                    noServerHelp
+                }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(OutlineTheme.background(colorScheme))
     }
 
-    // MARK: - Zero State (exact Outline onboarding pattern)
+    // MARK: - Navy Hero Header
 
-    private var zeroStateView: some View {
-        VStack(spacing: 0) {
-            Spacer()
+    private var heroHeader: some View {
+        let server = currentServer
+        let state = heroState
+        let errorMsg = server.flatMap { store.serverErrors[$0.id] }
+        let bridgeState: BridgeState = {
+            if server == nil { return .empty }
+            return state == .connected ? .linked : .open
+        }()
 
-            VStack(spacing: 28) {
+        return VStack(spacing: 0) {
+            // Top bar inside navy header
+            HStack(spacing: 10) {
+                OutlineLogoMark(size: 32)
+                Text("Tadar")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(.white)
+                Spacer()
                 Button {
                     store.prefilledAccessKey = ""
                     store.showAddServerSheet = true
                 } label: {
-                    ConnectionIndicatorView(state: .disconnected, size: 176)
-                }
-                .buttonStyle(.plain)
-
-                VStack(spacing: 8) {
-                    Text("Add a server to get started")
-                        .font(OutlineTheme.bodyFont(size: 20, weight: .regular))
-                        .foregroundStyle(OutlineTheme.textPrimary(colorScheme))
-
-                    Text("Paste an Outline access key (ss:// or ssconf://)")
-                        .font(OutlineTheme.bodyFont(size: 13))
-                        .foregroundStyle(OutlineTheme.textSecondary(colorScheme))
-                }
-
-                Button {
-                    store.prefilledAccessKey = ""
-                    store.showAddServerSheet = true
-                } label: {
-                    Text("ADD ACCESS KEY")
-                        .font(.system(size: 13, weight: .semibold))
+                    Image(systemName: "plus")
+                        .font(.system(size: 18, weight: .medium))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 22)
-                        .padding(.vertical, 10)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(OutlineTheme.primary))
+                        .frame(width: 34, height: 34)
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
+                .help("Add access key")
             }
-            .padding(.horizontal, 24)
+            .padding(.leading, 20)
+            .padding(.trailing, 10)
+            .frame(height: 54)
 
-            Spacer()
+            // Animated suspension bridge
+            BridgeIllustrationView(state: bridgeState)
 
-            // Bottom hairline footer matching Outline's zero-state footer.
-            VStack(spacing: 8) {
-                Divider()
-                    .background(OutlineTheme.hairline(colorScheme))
-                Text("Need a server? Visit [getoutline.org](https://getoutline.org/) to learn how to get started.")
-                    .font(OutlineTheme.bodyFont(size: 13))
-                    .foregroundStyle(OutlineTheme.textSecondary(colorScheme))
-                    .tint(OutlineTheme.primary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 14)
+            // Endpoints caption row
+            HStack {
+                Text("This Mac")
+                    .font(.system(size: 13))
+                    .foregroundStyle(OutlineTheme.onHeaderMuted)
+                Spacer(minLength: 16)
+                Text(server?.name ?? "No server yet")
+                    .font(.system(size: 13))
+                    .foregroundStyle(OutlineTheme.onHeaderMuted)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
-        }
-    }
+            .padding(.horizontal, 20)
+            .padding(.top, 4)
 
-    // MARK: - Configured Servers List
+            // Status headline, subtitle, live stats, and primary CTA
+            VStack(alignment: .leading, spacing: 6) {
+                Text(server == nil ? "Add a server to get started" : state.displayLabel)
+                    .font(.system(size: 27, weight: .bold))
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
 
-    private var serverListView: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                if let server = connectedServer {
-                    ConnectedPanel(
-                        serverName: server.name,
-                        serverAddress: server.addressDisplay,
-                        connectedAt: store.connectedAtDate ?? Date(),
-                        downloaded: ByteFormatter.format(store.status.stats.bytesDown),
-                        uploaded: ByteFormatter.format(store.status.stats.bytesUp),
-                        latencyMs: store.status.latencyMs.flatMap { $0 > 0 ? $0 : nil },
-                        warning: store.status.proxyWarning,
-                        onDisconnect: { Task { await store.disconnect() } },
-                        menu: { ServerMenu(server: server) }
-                    )
+                statusSubtitle(server: server, state: state, error: errorMsg)
+
+                if state == .connected {
+                    sessionStatsRow
                 }
 
-                ForEach(store.servers.filter { $0.id != connectedServer?.id }) { server in
-                    ServerCardView(server: server)
-                }
-
-                // Minimal split-tunneling summary strip linking cleanly to Domains view.
-                Button {
-                    store.navigate(to: .domains)
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "globe")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(OutlineTheme.primary)
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(splitTunnelSummaryTitle)
-                                .font(OutlineTheme.bodyFont(size: 13, weight: .medium))
-                                .foregroundStyle(OutlineTheme.textPrimary(colorScheme))
-                            Text("\(store.engineMode.shortLabel) • Other traffic connects directly")
-                                .font(OutlineTheme.bodyFont(size: 11.5))
-                                .foregroundStyle(OutlineTheme.textSecondary(colorScheme))
-                        }
-
-                        Spacer()
-
-                        Text("MANAGE")
-                            .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundStyle(OutlineTheme.primary)
+                if state == .connected, let warning = store.status.proxyWarning, !warning.isEmpty {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 13))
+                            .foregroundStyle(OutlineTheme.orangeWarning)
+                            .padding(.top, 1)
+                        Text(warning)
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(.white)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
-                    .background(
-                        RoundedRectangle(cornerRadius: OutlineTheme.cornerRadius)
-                            .fill(OutlineTheme.cardBackground(colorScheme))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: OutlineTheme.cornerRadius)
-                                    .stroke(OutlineTheme.hairline(colorScheme), lineWidth: 1)
-                            )
-                    )
-                    .contentShape(Rectangle())
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(OutlineTheme.orangeWarning.opacity(0.18), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .padding(.top, 4)
                 }
-                .buttonStyle(.plain)
+
+                if state == .connecting || state == .reconnecting || state == .disconnecting {
+                    ProgressView(value: min(max(store.connectionProgress, 0.08), 1.0), total: 1.0)
+                        .progressViewStyle(.linear)
+                        .tint(OutlineTheme.cable)
+                        .padding(.top, 6)
+                }
+
+                Spacer().frame(height: 8)
+
+                heroActionButton(server: server, state: state)
             }
-            .padding(OutlineTheme.gutter)
-            .frame(maxWidth: 540)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
+            .padding(.bottom, 24)
+        }
+        .background(
+            OutlineTheme.header(colorScheme),
+            in: UnevenRoundedRectangle(
+                topLeadingRadius: 0,
+                bottomLeadingRadius: OutlineTheme.headerRadius,
+                bottomTrailingRadius: OutlineTheme.headerRadius,
+                topTrailingRadius: 0,
+                style: .continuous
+            )
+        )
+    }
+
+    @ViewBuilder
+    private func statusSubtitle(server: ServerConfig?, state: ConnectionState, error: String?) -> some View {
+        let domainWord = store.enabledDomainCount == 1 ? "domain goes" : "domains go"
+        let text: String = {
+            guard let server else {
+                return "Paste an Outline access key (ss:// or ssconf://)"
+            }
+            switch state {
+            case .connected:
+                return "\(store.enabledDomainCount) \(domainWord) through \(server.name)"
+            case .error:
+                return error ?? "The connection failed."
+            case .disconnected:
+                return "\(server.name) is ready to connect"
+            case .connecting, .reconnecting, .disconnecting:
+                return store.connectionStageLabel.isEmpty ? state.displayLabel : store.connectionStageLabel
+            }
+        }()
+
+        if state == .error, let server, let error {
+            Button {
+                store.presentError(
+                    title: "Connection Error",
+                    message: "\(server.name) (\(server.addressDisplay))\n\n\(error)",
+                    serverID: server.id
+                )
+            } label: {
+                Text(text)
+                    .font(.system(size: 14.5))
+                    .foregroundStyle(OutlineTheme.onHeader)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+            .buttonStyle(.plain)
+            .help("Click to view full error details")
+        } else {
+            Text(text)
+                .font(.system(size: 14.5))
+                .foregroundStyle(OutlineTheme.onHeader)
+                .lineLimit(2)
         }
     }
 
-    private var connectedServer: ServerConfig? {
-        store.connectionState == .connected ? store.activeServer : nil
+    private var sessionStatsRow: some View {
+        let since = store.connectedAtDate ?? Date()
+        return TimelineView(.periodic(from: since, by: 1.0)) { context in
+            let elapsed = DurationFormatter.format(seconds: max(0, Int(context.date.timeIntervalSince(since))))
+            let down = "↓ \(ByteFormatter.format(store.status.stats.bytesDown))"
+            let up = "↑ \(ByteFormatter.format(store.status.stats.bytesUp))"
+            let parts: [String] = {
+                var list = [elapsed, down, up]
+                if let ms = store.status.latencyMs, ms > 0 {
+                    list.append("\(ms) ms")
+                }
+                return list
+            }()
+            Text(parts.joined(separator: "  ·  "))
+                .font(.system(size: 12.5, design: .monospaced))
+                .foregroundStyle(OutlineTheme.onHeaderMuted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+        }
     }
 
-    private var splitTunnelSummaryTitle: String {
-        let count = store.enabledDomainCount
-        if count == 0 {
-            return "No VPN domains configured"
-        } else if count == 1 {
-            return "1 domain routed through VPN"
+    @ViewBuilder
+    private func heroActionButton(server: ServerConfig?, state: ConnectionState) -> some View {
+        if let server {
+            switch state {
+            case .connected, .reconnecting:
+                TadarSecondaryButton(
+                    title: "Disconnect",
+                    contentColor: .white,
+                    borderColor: OutlineTheme.onHeaderBorder
+                ) {
+                    Task { await store.disconnect() }
+                }
+            case .connecting:
+                TadarSecondaryButton(
+                    title: "Cancel",
+                    contentColor: .white,
+                    borderColor: OutlineTheme.onHeaderBorder
+                ) {
+                    Task { await store.disconnect() }
+                }
+            case .disconnecting:
+                TadarSecondaryButton(
+                    title: "Disconnecting",
+                    enabled: false,
+                    contentColor: OutlineTheme.onHeaderMuted,
+                    borderColor: OutlineTheme.onHeaderBorder
+                ) {}
+            case .disconnected, .error:
+                TadarPrimaryButton(title: "Connect") {
+                    Task { await store.connect(to: server) }
+                }
+            }
+        } else {
+            TadarPrimaryButton(title: "Add access key") {
+                store.prefilledAccessKey = ""
+                store.showAddServerSheet = true
+            }
         }
-        return "\(count) domains routed through VPN"
+    }
+
+    // MARK: - Empty Help Footer
+
+    private var noServerHelp: some View {
+        VStack(spacing: 8) {
+            Text("Need a server?")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(OutlineTheme.textPrimary(colorScheme))
+            Text("Visit [getoutline.org](https://getoutline.org/) to learn how to get started.")
+                .font(.system(size: 14.5))
+                .foregroundStyle(OutlineTheme.textSecondary(colorScheme))
+                .tint(OutlineTheme.accent(colorScheme))
+                .multilineTextAlignment(.center)
+        }
+        .padding(.horizontal, 32)
+        .padding(.vertical, 52)
     }
 }
 
-/// Overflow menu shared by the server card and the connected panel.
+// MARK: - Server Card
+
+struct ServerCardView: View {
+    let server: ServerConfig
+    let isSelected: Bool
+    let onSelect: (() -> Void)?
+    let onConnect: (() -> Void)?
+    @EnvironmentObject private var store: AppStore
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var tagsText: String {
+        var parts = [server.method]
+        if server.hasPrefix { parts.append("Prefix") }
+        if server.isDynamic { parts.append("Dynamic") }
+        return parts.joined(separator: " · ")
+    }
+
+    var body: some View {
+        TadarCard(
+            borderColor: isSelected ? OutlineTheme.accent(colorScheme) : nil,
+            onClick: onSelect
+        ) {
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(server.name)
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(OutlineTheme.textPrimary(colorScheme))
+                        .lineLimit(2)
+
+                    Text(server.addressDisplay)
+                        .font(.system(size: 13, design: .monospaced))
+                        .foregroundStyle(OutlineTheme.textSecondary(colorScheme))
+                        .lineLimit(1)
+
+                    Text(tagsText)
+                        .font(.system(size: 12.5, design: .monospaced))
+                        .foregroundStyle(OutlineTheme.textSecondary(colorScheme))
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                ServerMenu(server: server, onConnect: onConnect)
+            }
+            .padding(.leading, 16)
+            .padding(.trailing, 8)
+            .padding(.vertical, 14)
+        }
+    }
+}
+
+/// Overflow menu for a server card.
 struct ServerMenu: View {
     let server: ServerConfig
+    var onConnect: (() -> Void)? = nil
     @EnvironmentObject private var store: AppStore
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Menu {
+            if let onConnect {
+                Button("Connect", action: onConnect)
+            }
             Button("Rename") {
                 store.serverToRename = server
             }
@@ -178,231 +392,51 @@ struct ServerMenu: View {
             Image(systemName: "ellipsis")
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(OutlineTheme.textSecondary(colorScheme))
-                .rotationEffect(.degrees(90))
-                .frame(width: 28, height: 28)
-                .contentShape(Rectangle())
+                .frame(width: 30, height: 30)
+                .contentShape(Circle())
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
-        .frame(width: 28)
-        .help("Server options")
+        .frame(width: 30)
+        .help("\(server.name) server options")
     }
 }
 
-/// Exact replica of Outline's `server-card` component.
-struct ServerCardView: View {
-    let server: ServerConfig
-    @EnvironmentObject private var store: AppStore
+// MARK: - Domains Summary Card
+
+private struct DomainsSummaryCard: View {
+    let enabledDomainCount: Int
+    let modeLabel: String
+    let onClick: () -> Void
     @Environment(\.colorScheme) private var colorScheme
 
-    private var state: ConnectionState {
-        store.state(for: server)
-    }
-
-    private var errorMessage: String? {
-        store.serverErrors[server.id]
-    }
-
-    private var isConnectedOrConnecting: Bool {
-        store.activeServerID == server.id && (store.connectionState == .connected || store.connectionState == .connecting || store.connectionState == .reconnecting)
-    }
-
-    private var actionButtonTitle: String {
-        if store.activeServerID == server.id {
-            switch store.connectionState {
-            case .connected:     return "DISCONNECT"
-            case .connecting:    return "CANCEL"
-            case .disconnecting: return "DISCONNECTING"
-            case .reconnecting:  return "DISCONNECT"
-            default:             return "CONNECT"
-            }
+    private var title: String {
+        switch enabledDomainCount {
+        case 0:  return "No VPN domains configured"
+        case 1:  return "1 domain routed through VPN"
+        default: return "\(enabledDomainCount) domains routed through VPN"
         }
-        return "CONNECT"
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Main card row: indicator | metadata | overflow menu
-            HStack(alignment: .center, spacing: 14) {
-                ConnectionIndicatorView(state: state, size: 54)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(server.name)
-                        .font(OutlineTheme.bodyFont(size: 18, weight: .medium))
-                        .foregroundStyle(state == .connected ? OutlineTheme.primary : OutlineTheme.textPrimary(colorScheme))
-                        .lineLimit(2)
-
-                    Text(server.addressDisplay)
-                        .font(OutlineTheme.bodyFont(size: 12))
-                        .foregroundStyle(OutlineTheme.textSecondary(colorScheme))
-                        .lineLimit(1)
-
-                    HStack(spacing: 6) {
-                        statusPill
-                        if server.hasPrefix {
-                            tagPill("Prefix", icon: "shield.lefthalf.filled")
-                        }
-                        if server.isDynamic {
-                            tagPill("Dynamic", icon: "arrow.triangle.2.circlepath")
-                        }
-                    }
-                    .padding(.top, 2)
-                }
-
-                Spacer(minLength: 4)
-
-                ServerMenu(server: server)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 16)
-
-            // Real-time progress strip while connecting / reconnecting / disconnecting
-            if store.activeServerID == server.id && (state == .connecting || state == .reconnecting || state == .disconnecting) {
-                VStack(alignment: .leading, spacing: 6) {
-                    ProgressView(value: state == .disconnecting ? 0.5 : min(max(store.connectionProgress, 0.08), 1.0), total: 1.0)
-                        .progressViewStyle(.linear)
-                        .tint(OutlineTheme.primary)
-                        .scaleEffect(x: 1, y: 0.85, anchor: .center)
-                        .animation(.easeInOut(duration: 0.35), value: store.connectionProgress)
-
-                    HStack(spacing: 8) {
-                        ProgressView()
-                            .controlSize(.mini)
-                            .tint(OutlineTheme.primary)
-
-                        Text(store.connectionStageLabel.isEmpty ? state.displayLabel : store.connectionStageLabel)
-                            .font(OutlineTheme.bodyFont(size: 11.5, weight: .medium))
-                            .foregroundStyle(OutlineTheme.textPrimary(colorScheme))
-                            .lineLimit(1)
-
-                        Spacer()
-
-                        if let started = store.connectionStartedAt, state != .disconnecting {
-                            TimelineView(.periodic(from: started, by: 1.0)) { context in
-                                let elapsed = max(0, Int(context.date.timeIntervalSince(started)))
-                                Text("\(elapsed)s • \(Int((store.connectionProgress * 100).rounded()))%")
-                                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                                    .foregroundStyle(OutlineTheme.textSecondary(colorScheme))
-                            }
-                        }
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 10)
-            }
-
-            // Card footer strip (`#F2F2F2` light / `#253237` dark)
+        TadarCard(onClick: onClick) {
             HStack(spacing: 10) {
-                if let err = errorMessage {
-                    Button {
-                        store.presentError(
-                            title: "Connection Error",
-                            message: "\(server.name) (\(server.addressDisplay))\n\n\(err)",
-                            serverID: server.id
-                        )
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .font(.system(size: 12))
-                                .foregroundStyle(OutlineTheme.error(colorScheme))
-                            Text(err)
-                                .font(OutlineTheme.bodyFont(size: 11.5))
-                                .foregroundStyle(OutlineTheme.error(colorScheme))
-                                .lineLimit(2)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Click to view full error details")
-                } else {
-                    Text(footerStatusText)
-                        .font(OutlineTheme.bodyFont(size: 12))
-                        .foregroundStyle(state == .connected ? OutlineTheme.primary : OutlineTheme.textSecondary(colorScheme))
-                        .lineLimit(1)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.system(size: 16.5, weight: .medium))
+                        .foregroundStyle(OutlineTheme.textPrimary(colorScheme))
+                    Text("\(modeLabel). Other traffic connects directly.")
+                        .font(.system(size: 13.5))
+                        .foregroundStyle(OutlineTheme.textSecondary(colorScheme))
+                        .lineSpacing(2)
                 }
-
-                Spacer()
-
-                Button {
-                    Task { await store.toggleConnection(for: server) }
-                } label: {
-                    Text(actionButtonTitle)
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(isConnectedOrConnecting ? OutlineTheme.textPrimary(colorScheme) : OutlineTheme.primary)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(store.activeServerID == server.id && store.connectionState == .disconnecting)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(OutlineTheme.textSecondary(colorScheme))
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .background(OutlineTheme.cardFooter(colorScheme))
+            .padding(.vertical, 14)
         }
-        .background(OutlineTheme.cardBackground(colorScheme))
-        .clipShape(RoundedRectangle(cornerRadius: OutlineTheme.cornerRadius))
-        .overlay(
-            RoundedRectangle(cornerRadius: OutlineTheme.cornerRadius)
-                .stroke(
-                    state == .connected
-                        ? OutlineTheme.primary.opacity(0.45)
-                        : OutlineTheme.hairline(colorScheme),
-                    lineWidth: state == .connected ? 1.5 : 1
-                )
-        )
-        .shadow(
-            color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.08),
-            radius: 6,
-            x: 0,
-            y: 2
-        )
-    }
-
-    private var footerStatusText: String {
-        if store.activeServerID == server.id {
-            switch state {
-            case .connecting:
-                return "Connecting to \(server.addressDisplay)..."
-            case .reconnecting:
-                return "Reconnecting to \(server.addressDisplay)..."
-            default:
-                break
-            }
-        }
-        return state.displayLabel
-    }
-
-    private var statusPill: some View {
-        HStack(spacing: 4) {
-            Circle()
-                .fill(state == .connected ? OutlineTheme.primary : OutlineTheme.textSecondary(colorScheme).opacity(0.5))
-                .frame(width: 6, height: 6)
-            Text(state == .connected ? store.status.mode.shortLabel : server.method)
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(OutlineTheme.textSecondary(colorScheme))
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(
-            Capsule().fill(
-                state == .connected
-                    ? OutlineTheme.primary.opacity(0.14)
-                    : OutlineTheme.textSecondary(colorScheme).opacity(0.10)
-            )
-        )
-    }
-
-    private func tagPill(_ text: String, icon: String) -> some View {
-        HStack(spacing: 3) {
-            Image(systemName: icon)
-                .font(.system(size: 9.5))
-            Text(text)
-                .font(.system(size: 10.5, weight: .medium))
-        }
-        .foregroundStyle(OutlineTheme.textSecondary(colorScheme))
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .background(Capsule().fill(OutlineTheme.textSecondary(colorScheme).opacity(0.10)))
     }
 }

@@ -16,7 +16,6 @@ final class AppStore: ObservableObject {
 
     // Runtime state
     @Published var route: AppRoute = .servers
-    @Published var isDrawerOpen: Bool = false
     @Published var showAddServerSheet: Bool = false
     @Published var prefilledAccessKey: String = ""
 
@@ -237,9 +236,6 @@ final class AppStore: ObservableObject {
 
     func navigate(to target: AppRoute) {
         route = target
-        withAnimation(.easeOut(duration: 0.22)) {
-            isDrawerOpen = false
-        }
     }
 
     func setAppearance(_ pref: AppearancePreference) {
@@ -267,12 +263,23 @@ final class AppStore: ObservableObject {
         showAddServerSheet = true
     }
 
-    func addServer(rawKey: String) async throws -> ServerConfig {
+    func addServer(rawKey: String, customName: String? = nil) async throws -> ServerConfig {
         let trimmed = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
         let (info, redacted) = try await backend.parseAccessKey(trimmed)
+        let cleanedCustomName = customName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let resolvedName: String
+        if !cleanedCustomName.isEmpty {
+            resolvedName = cleanedCustomName
+        } else if !info.name.isEmpty {
+            resolvedName = info.name
+        } else if !info.host.isEmpty {
+            resolvedName = info.host
+        } else {
+            resolvedName = "Outline Server"
+        }
         let server = ServerConfig(
             id: UUID(),
-            name: info.name.isEmpty ? (info.host.isEmpty ? "Outline Server" : info.host) : info.name,
+            name: resolvedName,
             host: info.host,
             port: info.port,
             method: info.method,
