@@ -66,12 +66,22 @@ enum AppearancePreference: String, Codable, CaseIterable, Identifiable, Sendable
     }
 }
 
-enum AppRoute: Equatable {
+enum AppRoute: Equatable, Hashable {
     case servers
     case domains
-    case appearance
+    case settings
     case diagnostics
     case about
+
+    var title: String {
+        switch self {
+        case .servers:     return "Servers"
+        case .domains:     return "Domains"
+        case .settings:    return "Settings"
+        case .diagnostics: return "Diagnostics"
+        case .about:       return "About"
+        }
+    }
 }
 
 /// Non-sensitive server metadata persisted to disk.

@@ -11,7 +11,7 @@ struct OutlineCraftApp: App {
             RootContentView()
                 .environmentObject(store)
                 .preferredColorScheme(store.preferredColorScheme)
-                .frame(minWidth: 380, idealWidth: 440, minHeight: 560, idealHeight: 660)
+                .frame(minWidth: 390, idealWidth: 420, minHeight: 580, idealHeight: 740)
                 .onOpenURL { url in
                     store.handleIncomingURL(url)
                 }
@@ -20,11 +20,11 @@ struct OutlineCraftApp: App {
                     appDelegate.setupMenuBarIfNeeded()
                 }
         }
-        .defaultSize(width: 440, height: 660)
+        .defaultSize(width: 420, height: 740)
         .windowStyle(.titleBar)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("Add VPN Access Key...") {
+                Button("Add Access Key...") {
                     store.prefilledAccessKey = ""
                     store.showAddServerSheet = true
                 }
@@ -35,8 +35,10 @@ struct OutlineCraftApp: App {
                     .keyboardShortcut("1", modifiers: .command)
                 Button("Domains") { store.navigate(to: .domains) }
                     .keyboardShortcut("2", modifiers: .command)
-                Button("Diagnostics") { store.navigate(to: .diagnostics) }
+                Button("Settings") { store.navigate(to: .settings) }
                     .keyboardShortcut("3", modifiers: .command)
+                Button("Diagnostics") { store.navigate(to: .diagnostics) }
+                    .keyboardShortcut("4", modifiers: .command)
             }
         }
     }
@@ -76,28 +78,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 struct RootContentView: View {
     @EnvironmentObject private var store: AppStore
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        ZStack {
-            VStack(spacing: 0) {
-                RootHeaderView()
-
-                Group {
-                    switch store.route {
-                    case .servers:     ServersView()
-                    case .domains:     DomainsView()
-                    case .appearance:  AppearanceView()
-                    case .diagnostics: DiagnosticsView()
-                    case .about:       AboutView()
-                    }
+        VStack(spacing: 0) {
+            Group {
+                switch store.route {
+                case .servers:     ServersView()
+                case .domains:     DomainsView()
+                case .settings:    SettingsView()
+                case .diagnostics: DiagnosticsView()
+                case .about:       AboutView()
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            if store.isDrawerOpen {
-                NavigationDrawerView()
+            if store.route == .servers || store.route == .domains || store.route == .settings {
+                BottomBarView(current: store.route) { target in
+                    store.navigate(to: target)
+                }
             }
         }
+        .background(OutlineTheme.background(colorScheme))
         .sheet(isPresented: $store.showAddServerSheet) {
             AddAccessKeySheet()
                 .environmentObject(store)

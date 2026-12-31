@@ -126,7 +126,7 @@ final class MenuBarController: NSObject {
             menu.addItem(.separator())
         }
 
-        let showItem = NSMenuItem(title: "Show Outline", action: #selector(showMainWindow), keyEquivalent: "o")
+        let showItem = NSMenuItem(title: "Show Tadar", action: #selector(showMainWindow), keyEquivalent: "o")
         showItem.target = self
         menu.addItem(showItem)
 
